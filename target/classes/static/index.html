@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Capoo Chat</title>
+	<style>
+		:root {
+			--bg: linear-gradient(120deg, #0b1c2c, #13243c 35%, #0f5a7a 75%);
+			--panel: rgba(15, 23, 42, 0.85);
+			--primary: #7ee0ff;
+			--accent: #ffb703;
+			--soft: rgba(255, 255, 255, 0.1);
+			--border: rgba(255, 255, 255, 0.15);
+			font-family: "Space Grotesk", "IBM Plex Sans", system-ui, sans-serif;
+		}
+
+		body {
+			margin: 0;
+			min-height: 100vh;
+			background: var(--bg);
+			color: #f1f5f9;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.app-shell {
+			width: min(1100px, 100%);
+			padding: 2rem;
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+			gap: 2rem;
+		}
+
+		.panel {
+			background: var(--panel);
+			border: 1px solid var(--border);
+			border-radius: 1.5rem;
+			padding: 2rem;
+			box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+			backdrop-filter: blur(18px);
+		}
+
+		#chat-screen {
+			display: none;
+			flex-direction: column;
+		}
+
+		#chat-screen.active {
+			display: flex;
+		}
+
+		h1 {
+			margin-top: 0;
+			font-size: clamp(2rem, 1.8rem + 1vw, 2.5rem);
+			letter-spacing: 0.02em;
+		}
+
+		.input-group {
+			display: flex;
+			flex-direction: column;
+			gap: 0.5rem;
+			margin-top: 1rem;
+		}
+
+		input {
+			border-radius: 0.8rem;
+			border: 1px solid var(--soft);
+			background: rgba(255, 255, 255, 0.05);
+			padding: 0.9rem 1rem;
+			color: inherit;
+			font-size: 1rem;
+			outline: none;
+			transition: border 0.2s ease;
+		}
+
+		input:focus {
+			border-color: var(--accent);
+		}
+
+		button {
+			border: none;
+			border-radius: 0.8rem;
+			padding: 0.9rem 1.5rem;
+			font-size: 1rem;
+			font-weight: 600;
+			background: linear-gradient(90deg, #7ee0ff, #5ac9ff);
+			color: #0b1120;
+			cursor: pointer;
+			transition: transform 0.18s ease, box-shadow 0.18s ease;
+			box-shadow: 0 12px 30px rgba(34, 197, 94, 0.25);
+		}
+
+		button:active {
+			transform: translateY(1px);
+			box-shadow: 0 6px 12px rgba(34, 197, 94, 0.15);
+		}
+
+		.helper {
+			margin-top: 1rem;
+			font-size: 0.85rem;
+			color: rgba(241, 245, 249, 0.7);
+		}
+
+		.chat-header {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			margin-bottom: 1rem;
+		}
+
+		#message-feed {
+			flex: 1;
+			min-height: 420px;
+			background: rgba(255, 255, 255, 0.03);
+			border-radius: 1.2rem;
+			padding: 1.5rem;
+			display: flex;
+			flex-direction: column;
+			gap: 0.75rem;
+			overflow-y: auto;
+			border: 1px solid rgba(255, 255, 255, 0.08);
+		}
+
+		.feed-item {
+			padding: 0.85rem 1rem;
+			border-radius: 1rem;
+			background: rgba(255, 255, 255, 0.03);
+			border: 1px solid rgba(255, 255, 255, 0.05);
+			font-size: 0.95rem;
+			line-height: 1.3;
+		}
+
+		.feed-item .sender {
+			font-size: 0.85rem;
+			text-transform: uppercase;
+			letter-spacing: 0.12em;
+			color: rgba(255, 255, 255, 0.6);
+		}
+
+		.feed-item.system {
+			background: rgba(78, 70, 255, 0.18);
+			border-color: rgba(78, 70, 255, 0.4);
+			color: #f1f5f9;
+		}
+
+		form {
+			margin-top: 1rem;
+			display: flex;
+			gap: 0.75rem;
+		}
+
+		form input {
+			flex: 1;
+		}
+
+		#error-alert {
+			margin-top: 1rem;
+			padding: 0.75rem 1rem;
+			border-radius: 0.9rem;
+			border: 1px solid rgba(255, 82, 82, 0.6);
+			background: rgba(255, 82, 82, 0.1);
+			color: #ff8d8d;
+			display: none;
+		}
+	</style>
+</head>
+<body>
+<div class="app-shell">
+	<section class="panel" id="welcome-screen">
+		<div>
+			<h1>Local Chat</h1>
+			<p class="helper">Choose a nickname and join a lightweight chat powered by RabbitMQ &amp; STOMP.</p>
+			<div class="input-group">
+				<label for="name">Username</label>
+				<input type="text" id="name" placeholder="Enter your handle" autocomplete="off" maxlength="24" />
+			</div>
+			<div class="input-group">
+				<button id="connect-btn">Join the room</button>
+			</div>
+			<p class="helper">Active sessions limited to 100 concurrent users.</p>
+			<div id="error-alert"></div>
+		</div>
+	</section>
+	<section class="panel" id="chat-screen">
+		<header class="chat-header">
+			<div>
+				<h1>Capoo Lobby</h1>
+				<p class="helper" id="status-line">Waiting for messages…</p>
+			</div>
+		</header>
+		<div id="message-feed"></div>
+		<form id="message-form">
+			<input type="text" id="message-input" placeholder="Share something..." autocomplete="off" maxlength="255" />
+			<button type="submit">Send</button>
+		</form>
+	</section>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+<script>
+	let stompClient;
+	let currentUser;
+
+	const welcomeScreen = document.getElementById("welcome-screen");
+	const chatScreen = document.getElementById("chat-screen");
+	const connectBtn = document.getElementById("connect-btn");
+	const messageForm = document.getElementById("message-form");
+	const messageInput = document.getElementById("message-input");
+	const statusLine = document.getElementById("status-line");
+	const feed = document.getElementById("message-feed");
+	const errorAlert = document.getElementById("error-alert");
+
+	function showError(message) {
+		if (!message) {
+			errorAlert.style.display = "none";
+			return;
+		}
+		errorAlert.textContent = message;
+		errorAlert.style.display = "block";
+	}
+
+	function connect(event) {
+		event?.preventDefault();
+		const nameField = document.getElementById("name");
+		const username = nameField.value.trim();
+		if (!username) {
+			showError("Please provide a username.");
+			return;
+		}
+		showError("");
+		const socket = new SockJS("/ws-chat");
+		stompClient = Stomp.over(socket);
+		stompClient.connect({ username }, () => {
+			currentUser = username;
+			welcomeScreen.style.display = "none";
+			chatScreen.classList.add("active");
+			statusLine.textContent = `Connected as ${username}.`;
+			stompClient.subscribe("/topic/public", onMessageReceived);
+			sendJoinMessage(username);
+		}, (error) => {
+			showError("Connection failed. " + (error && error.headers ? error.headers.message : ""));
+		});
+	}
+
+	function sendJoinMessage(name) {
+		const payload = {
+			sender: name,
+			type: "JOIN"
+		};
+		stompClient.send("/app/chat.addUser", {}, JSON.stringify(payload));
+	}
+
+	function onMessageReceived(message) {
+		const data = JSON.parse(message.body);
+		const bubble = document.createElement("div");
+		bubble.className = "feed-item";
+		if (data.type === "CHAT") {
+			bubble.innerHTML = `<p class="sender">${data.sender}</p><p>${data.content}</p>`;
+		} else {
+			bubble.classList.add("system");
+			bubble.textContent = data.content;
+		}
+		feed.appendChild(bubble);
+		feed.scrollTop = feed.scrollHeight;
+	}
+
+	function sendMessage(event) {
+		event.preventDefault();
+		if (!stompClient || !currentUser) {
+			return;
+		}
+		const content = messageInput.value.trim();
+		if (!content) {
+			return;
+		}
+		const payload = {
+			sender: currentUser,
+			content,
+			type: "CHAT"
+		};
+		stompClient.send("/app/chat.sendMessage", {}, JSON.stringify(payload));
+		messageInput.value = "";
+	}
+
+	function disconnect() {
+		if (stompClient && stompClient.connected) {
+			stompClient.disconnect();
+		}
+	}
+
+	connectBtn.addEventListener("click", connect);
+	messageForm.addEventListener("submit", sendMessage);
+	window.addEventListener("beforeunload", disconnect);
+	window.addEventListener("load", () => {
+		const gradient = document.body.style.background;
+	});
+</script>
+</body>
+</html>

@@ -1,21 +1,23 @@
 services:
   rabbitmq:
-    image: rabbitmq:3-management
+    # management tag enables the Web UI; enabled_plugins activates STOMP
+    image: rabbitmq:4-management
     container_name: chat-rabbitmq
     ports:
       - "5672:5672"   # AMQP protocol
-      - "15672:15672" # Management UI (localhost:15672)
-      - "61613:61613" # STOMP protocol (Crucial for WebSockets)
+      - "15672:15672" # Management UI
+      - "61613:61613" # STOMP protocol
     environment:
       RABBITMQ_DEFAULT_USER: guest
       RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - ./enabled_plugins:/etc/rabbitmq/enabled_plugins
 
-  # PostgreSQL Database
   postgres:
-    image: postgres:15
+    image: postgres:18
     container_name: chat-postgres
     ports:
-      - "5432:10092"
+      - "10092:5432" # Changed: Host 10092 -> Container 5432
     environment:
       POSTGRES_DB: chatdb
       POSTGRES_USER: user
