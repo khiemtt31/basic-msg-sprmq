@@ -13,17 +13,3 @@ services:
     volumes:
       - ./enabled_plugins:/etc/rabbitmq/enabled_plugins
 
-  postgres:
-    image: postgres:18
-    container_name: chat-postgres
-    ports:
-      - "10092:5432" # Changed: Host 10092 -> Container 5432
-    environment:
-      POSTGRES_DB: chatdb
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-
-volumes:
-  postgres_data:
